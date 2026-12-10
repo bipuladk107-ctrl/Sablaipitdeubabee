@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>The Fairy's Heart</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;700;900&family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-dark: #0a0306;
+    --pink-bright: #ff4b7a;
+    --text-dark: #3d0f20;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+  
+  body {
+    font-family: 'Jost', sans-serif;
+    background: var(--bg-dark);
+    color: #fff;
+    height: 100vh;
+    overflow: hidden;
+    transition: background 3s ease;
+  }
+
+  /* --- TINY SPINNING MUSIC BUTTON --- */
+  #audioBtn {
+    position: fixed; top: 20px; right: 20px; z-index: 100;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: rgba(255, 75, 122, 0.15);
+    border: 1px solid rgba(255, 75, 122, 0.4);
+    color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    cursor: pointer; 
+    backdrop-filter: blur(5px);
+    transition: opacity 0.5s; 
+    opacity: 0; pointer-events: none;
+  }
+  
+  #audioBtn.show { opacity: 1; pointer-events: auto; }
+  #audioBtn.playing { 
+    border-color: #ff4b7a; 
+    background: rgba(255, 75, 122, 0.3);
+    animation: slowSpin 4s linear infinite;
+  }
+  @keyframes slowSpin { 100% { transform: rotate(360deg); } }
+
+  /* --- STAGE 1: SMASHING --- */
+  #stage1 {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; padding-top: 40px;
+    transition: opacity 1.5s ease; z-index: 10;
+  }
+
+  .header-text {
+    font-size: clamp(1.2rem, 4vw, 1.6rem); font-weight: 700; text-align: center;
+    line-height: 1.4; padding: 0 20px; text-shadow: 0 0 15px var(--pink-bright); z-index: 20;
+    pointer-events: none;
+  }
+
+  .header-text span { color: var(--pink-bright); font-size: 1.2em; display: block; margin-top: 5px; }
+
+  .target-btn {
+    position: absolute; display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 15px 25px; border-radius: 12px;
+    background: rgba(255, 75, 122, 0.15); border: 2px solid var(--pink-bright);
+    color: #fff; font-weight: 700; font-size: 1.1rem; text-transform: uppercase; letter-spacing: 1px;
+    box-shadow: 0 0 20px rgba(255, 75, 122, 0.3), inset 0 0 10px rgba(255, 75, 122, 0.2);
+    cursor: pointer; animation: popIn 0.3s cubic-bezier(0.1, 0.9, 0.2, 1) forwards; z-index: 15;
+  }
+  .target-btn:active { transform: scale(0.9); background: rgba(255, 75, 122, 0.5); }
+  @keyframes popIn { 0% { transform: scale(0); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+
+  .shard {
+    position: absolute; background: var(--pink-bright); border-radius: 2px;
+    pointer-events: none; box-shadow: 0 0 10px var(--pink-bright);
+    animation: flyOut 0.6s cubic-bezier(0.1, 0.9, 0.2, 1) forwards; z-index: 12;
+  }
+  @keyframes flyOut {
+    0% { transform: translate(0, 0) rotate(0deg) scale(1); opacity: 1; }
+    100% { transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(0); opacity: 0; }
+  }
+
+  /* --- STAGE 2: FAIRY MESSAGES --- */
+  #stage2 {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 2s ease; z-index: 30;
+    background: linear-gradient(135deg, #fff0f5 0%, #ffe4ec 50%, #ffd1dc 100%);
+    overflow: hidden;
+  }
+  #stage2.active { opacity: 1; pointer-events: auto; }
+
+  #message-container {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 90vw; max-width: 800px; text-align: center; z-index: 40;
+    pointer-events: none; display: flex; align-items: center; justify-content: center;
+    min-height: 200px;
+  }
+
+  .message-text {
+    font-family: 'Cormorant Garamond', serif; 
+    font-size: clamp(1.4rem, 5vw, 2.2rem);
+    line-height: 1.6; color: var(--text-dark); font-weight: 700;
+    opacity: 0; transform: scale(0.9) translateY(20px);
+    transition: all 1.5s cubic-bezier(0.1, 0.9, 0.2, 1);
+    text-shadow: 0 0 20px rgba(255,255,255,1), 0 0 40px rgba(255,182,193,0.8);
+    position: absolute; width: 100%; padding: 0 20px;
+  }
+  .message-text.show { opacity: 1; transform: scale(1) translateY(0); }
+  .message-text.hide { opacity: 0; transform: scale(1.1) translateY(-20px); }
+
+  .highlight { color: var(--pink-bright); font-style: italic; }
+
+  .fairy {
+    position: absolute; width: 60px; height: 60px;
+    cursor: pointer; z-index: 35;
+    filter: drop-shadow(0 0 15px #ff4b7a) drop-shadow(0 0 30px #ffd700);
+    animation: floatFairy 3s ease-in-out infinite alternate;
+    transition: transform 0.2s;
+  }
+  .fairy:active { transform: scale(0.8); }
+  .fairy svg { width: 100%; height: 100%; }
+  
+  @keyframes floatFairy {
+    0% { transform: translateY(0) scale(1); }
+    100% { transform: translateY(-25px) scale(1.1); }
+  }
+
+  /* --- STAGE 3: THE MAGIC HEART FINALE --- */
+  #stage3 {
+    position: absolute; inset: 0;
+    z-index: 50; pointer-events: none;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 1s ease;
+  }
+  #stage3.active { opacity: 1; }
+
+  #heartCanvas { width: 100vw; height: 100vh; }
+  
+  .heart-path {
+    fill: none; stroke: #ff4b7a; stroke-width: 5; stroke-linecap: round;
+    filter: drop-shadow(0 0 15px #ffb6c1);
+    opacity: 0; transition: opacity 0.5s ease;
+  }
+
+  #drawingFairy {
+    position: absolute; width: 70px; height: 70px;
+    top: 0; left: 0;
+    transform: translate(-50%, -50%);
+    filter: drop-shadow(0 0 20px #ffd700);
+    z-index: 60;
+    opacity: 0;
+    transition: opacity 1s;
+  }
+  #drawingFairy.active { opacity: 1; }
+
+  #final-text-container {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 80vw; max-width: 500px; text-align: center;
+    z-index: 45; pointer-events: none;
+  }
+  
+  #final-text {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(1.6rem, 6vw, 2.5rem);
+    font-weight: 700;
+    color: var(--pink-bright);
+    text-shadow: 0 0 20px rgba(255,255,255,1);
+    line-height: 1.5;
+    opacity: 0;
+    transition: opacity 1s;
+  }
+  #final-text.active { opacity: 1; }
+  #final-text::after {
+    content: '|'; color: var(--pink-bright);
+    animation: blink 1s step-start infinite;
+  }
+  #final-text.done::after { display: none; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  .sparkle {
+    position: absolute; background: #fff; border-radius: 50%;
+    box-shadow: 0 0 10px #ffd700, 0 0 20px #ff4b7a;
+    pointer-events: none; z-index: 55;
+    animation: sparkleFade 1.5s linear forwards;
+  }
+  @keyframes sparkleFade { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0); } }
+
+  .shockwave {
+    position: absolute; top: 50%; left: 50%; width: 10px; height: 10px;
+    background: #fff; border-radius: 50%; transform: translate(-50%, -50%);
+    box-shadow: 0 0 100px 40px #ffb6c1; opacity: 0; pointer-events: none; z-index: 20;
+  }
+  .shockwave.go { animation: wave 2s cubic-bezier(0.1, 0.9, 0.2, 1) forwards; }
+  @keyframes wave { 0% { width: 10px; height: 10px; opacity: 1; } 100% { width: 400vw; height: 400vw; opacity: 0; } }
+</style>
+</head>
+<body>
+
+  <!-- Tiny Spinning Music Icon (Fallback) -->
+  <div id="audioBtn" onclick="toggleAudio()">🎶</div>
+
+  <div id="stage1">
+    <div class="header-text">
+      Babee beat them all. Tap them hard and beat the shi* outta them.
+      <span>Clear the stress. 👊</span>
+    </div>
+  </div>
+
+  <div id="stage2">
+    <div id="message-container">
+      <div class="message-text" id="msg1">See? Look at you, babyy. You just destroyed all of it. All those heavy things, the bills, the fees, the stress... <span class="highlight">you beat them.</span></div>
+      <div class="message-text" id="msg2">I know the world is so fucking heavy right now. I know I can't be there physically to wrap my arms around you, and I hate it so much.</div>
+      <div class="message-text" id="msg3">Yet, you are so much stronger than this bullshit. You are doing so great, holding it all together even when you feel like falling apart. <span class="highlight">I am so proud of you.</span></div>
+      <div class="message-text" id="msg4">Whenever you feel like you're drowning in it, just remember you have me. We will beat all of this together, exactly like you just did.</div>
+      <div class="message-text" id="msg5">You are my safe place, just like I am yours. <span class="highlight">You deserve the whole world, mutuu</span>, and I promise you, I am going to give it to you. I love you so much.</div>
+    </div>
+  </div>
+
+  <div id="stage3">
+    <svg id="heartCanvas" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet">
+      <path id="heartPath" class="heart-path" d="M 500 850 C 500 850, 150 600, 150 350 C 150 150, 350 150, 500 350 C 650 150, 850 150, 850 350 C 850 600, 500 850, 500 850 Z" />
+    </svg>
+    
+    <div id="final-text-container">
+      <div id="final-text"></div>
+    </div>
+
+    <div id="drawingFairy">
+      <svg viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="15" fill="#fff" />
+        <path d="M 40 40 Q 20 20 30 60 Q 40 80 50 55" fill="rgba(255,182,193,0.8)" />
+        <path d="M 60 40 Q 80 20 70 60 Q 60 80 50 55" fill="rgba(255,182,193,0.8)" />
+        <line x1="55" y1="55" x2="80" y2="80" stroke="#ffd700" stroke-width="3" stroke-linecap="round" />
+        <circle cx="80" cy="80" r="6" fill="#ffd700" filter="drop-shadow(0 0 10px #ffd700)" />
+      </svg>
+    </div>
+  </div>
+
+  <div class="shockwave" id="shockwave"></div>
+  
+  <audio id="bg-music" src="beat.mp3" loop preload="auto" playsinline></audio>
+
+<script>
+  const stage1 = document.getElementById('stage1');
+  const stage2 = document.getElementById('stage2');
+  const stage3 = document.getElementById('stage3');
+  const shockwave = document.getElementById('shockwave');
+  const bgMusic = document.getElementById('bg-music');
+  const audioBtn = document.getElementById('audioBtn');
+  const heartPath = document.getElementById('heartPath');
+  const drawingFairy = document.getElementById('drawingFairy');
+  const finalTextEl = document.getElementById('final-text');
+  const heartCanvas = document.getElementById('heartCanvas');
+
+  let destroyedCount = 0;
+  const maxDestroyed = 15;
+  let isAudioPlaying = false;
+
+  // Audio Control Logic
+  function playMusic() {
+    if (isAudioPlaying) return;
+    
+    bgMusic.volume = 0.6; 
+    
+    let playPromise = bgMusic.play();
+    if (playPromise !== undefined) {
+      playPromise.then(() => {
+        isAudioPlaying = true;
+        audioBtn.classList.add('playing');
+        audioBtn.classList.remove('show'); // Hide the button if auto-play succeeds
+      }).catch(error => {
+        console.log("Autoplay blocked. Showing button.");
+        audioBtn.classList.add('show');
+      });
+    }
+  }
+
+  function toggleAudio() {
+    if (isAudioPlaying) {
+      bgMusic.pause();
+      isAudioPlaying = false;
+      audioBtn.classList.remove('playing');
+    } else {
+      bgMusic.play().then(() => {
+        isAudioPlaying = true;
+        audioBtn.classList.add('playing');
+      }).catch(e => console.log(e));
+    }
+  }
+
+  const targets = [
+    { text: "Immigration", emoji: "🛂" }, 
+    { text: "Uni Fees", emoji: "💸" },
+    { text: "Debt", emoji: "📉" }, 
+    { text: "Unpaid Bills", emoji: "🧾" },
+    { text: "Politics", emoji: "🏛️" }, 
+    { text: "Racism", emoji: "🚫" },
+    { text: "Uncertainty", emoji: "🌫️" },
+    { text: "Fear", emoji: "👁️" },
+    { text: "Exhaustion", emoji: "🔋" }, 
+    { text: "Overthinking", emoji: "🧠" },
+    { text: "Pressure", emoji: "🪨" }, 
+    { text: "Anxiety", emoji: "🌪️" },
+    { text: "Tension", emoji: "🪢" },
+    { text: "Doubt", emoji: "❓" },
+    { text: "Stress", emoji: "🫠" }
+  ];
+
+  let remainingTargets = [...targets];
+
+  const msgs = [
+    document.getElementById('msg1'), document.getElementById('msg2'),
+    document.getElementById('msg3'), document.getElementById('msg4'),
+    document.getElementById('msg5')
+  ];
+  let currentMsgIndex = 0;
+
+  function spawnTarget() {
+    if (destroyedCount >= maxDestroyed || remainingTargets.length === 0) return;
+    
+    const randomIndex = Math.floor(Math.random() * remainingTargets.length);
+    const selectedTarget = remainingTargets[randomIndex];
+    remainingTargets.splice(randomIndex, 1);
+
+    const btn = document.createElement('div');
+    btn.className = 'target-btn';
+    btn.innerHTML = `<span>${selectedTarget.emoji}</span> ${selectedTarget.text}`;
+    
+    btn.style.left = (Math.random() * 60 + 10) + 'vw';
+    btn.style.top = (Math.random() * 50 + 30) + 'vh';
+    
+    btn.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); 
+      // NO MUSIC HERE. Kept silent during smashing.
+      destroyTarget(e.clientX, e.clientY, btn);
+    });
+    stage1.appendChild(btn);
+  }
+
+  function destroyTarget(x, y, element) {
+    element.remove();
+    createShards(x, y, 20);
+    document.body.style.transform = `translate(${Math.random() * 30 - 15}px, ${Math.random() * 30 - 15}px) rotate(${Math.random() * 6 - 3}deg)`;
+    setTimeout(() => document.body.style.transform = 'none', 80);
+
+    destroyedCount++;
+    if (destroyedCount >= maxDestroyed) setTimeout(triggerFinale, 400);
+  }
+
+  function createShards(x, y, count) {
+    for (let i = 0; i < count; i++) {
+      const shard = document.createElement('div');
+      shard.className = 'shard';
+      const size = Math.random() * 10 + 5;
+      shard.style.width = size + 'px'; shard.style.height = size * (Math.random() * 2 + 1) + 'px';
+      shard.style.left = x + 'px'; shard.style.top = y + 'px';
+      const angle = Math.random() * Math.PI * 2;
+      const dist = Math.random() * 150 + 50;
+      shard.style.setProperty('--tx', Math.cos(angle) * dist + 'px');
+      shard.style.setProperty('--ty', Math.sin(angle) * dist + 'px');
+      shard.style.setProperty('--rot', Math.random() * 720 + 'deg');
+      document.body.appendChild(shard);
+      setTimeout(() => shard.remove(), 600);
+    }
+  }
+
+  function triggerFinale() {
+    document.querySelectorAll('.target-btn').forEach(b => b.remove());
+    stage1.style.opacity = '0';
+    shockwave.classList.add('go');
+
+    // This is where the screen fades to the fairy section. Music starts HERE.
+    setTimeout(() => {
+      stage1.style.display = 'none';
+      stage2.classList.add('active');
+      
+      playMusic(); // <--- ONLY PLAYS NOW
+      
+      setupFairies();
+    }, 1000);
+  }
+
+  const fairySVG = `
+    <svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="12" fill="#fff" filter="drop-shadow(0 0 10px #ffb6c1)" />
+      <path d="M 40 40 Q 20 20 30 60 Q 40 80 50 55" fill="rgba(255,182,193,0.6)" />
+      <path d="M 60 40 Q 80 20 70 60 Q 60 80 50 55" fill="rgba(255,182,193,0.6)" />
+      <line x1="55" y1="55" x2="80" y2="80" stroke="#ffd700" stroke-width="2" stroke-linecap="round" />
+      <circle cx="80" cy="80" r="5" fill="#ffd700" filter="drop-shadow(0 0 10px #ffd700)" />
+    </svg>
+  `;
+
+  function setupFairies() {
+    for (let i = 0; i < 5; i++) {
+      const fairy = document.createElement('div');
+      fairy.className = 'fairy';
+      fairy.innerHTML = fairySVG;
+      
+      const x = Math.random() * 70 + 15;
+      const y = Math.random() * 60 + 20;
+      fairy.style.left = x + 'vw';
+      fairy.style.top = y + 'vh';
+      fairy.style.animationDelay = (Math.random() * 2) + 's';
+
+      fairy.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        createShards(e.clientX, e.clientY, 15);
+        fairy.remove();
+        showMessage();
+      });
+
+      stage2.appendChild(fairy);
+    }
+  }
+
+  function showMessage() {
+    if (currentMsgIndex >= msgs.length) return;
+
+    if (currentMsgIndex > 0) {
+      msgs[currentMsgIndex - 1].classList.remove('show');
+      msgs[currentMsgIndex - 1].classList.add('hide');
+    }
+
+    setTimeout(() => {
+      msgs[currentMsgIndex].classList.add('show');
+      currentMsgIndex++;
+
+      if (currentMsgIndex === 5) {
+        setTimeout(triggerHeartDrawing, 7000);
+      }
+    }, currentMsgIndex === 0 ? 100 : 800);
+  }
+
+  function triggerHeartDrawing() {
+    msgs[4].classList.remove('show');
+    msgs[4].classList.add('hide');
+    stage2.style.opacity = '0';
+
+    setTimeout(() => {
+      stage2.style.display = 'none';
+      stage3.classList.add('active');
+      
+      heartPath.style.opacity = '1';
+      
+      const pathLength = heartPath.getTotalLength();
+      heartPath.style.strokeDasharray = pathLength;
+      heartPath.style.strokeDashoffset = pathLength;
+      
+      drawingFairy.classList.add('active');
+
+      let start = null;
+      const duration = 4000;
+
+      function animateHeart(timestamp) {
+        if (!start) start = timestamp;
+        const progress = Math.min((timestamp - start) / duration, 1);
+        
+        heartPath.style.strokeDashoffset = pathLength - (progress * pathLength);
+
+        const point = heartPath.getPointAtLength(progress * pathLength);
+        
+        const rect = heartCanvas.getBoundingClientRect();
+        const scaleX = rect.width / 1000;
+        const scaleY = rect.height / 1000;
+        
+        const screenX = rect.left + (point.x * scaleX);
+        const screenY = rect.top + (point.y * scaleY);
+        
+        drawingFairy.style.left = screenX + 'px';
+        drawingFairy.style.top = screenY + 'px';
+
+        if (Math.random() > 0.2) {
+          createHeartSparkle(screenX, screenY);
+        }
+
+        if (progress < 1) {
+          requestAnimationFrame(animateHeart);
+        } else {
+          finishHeartDrawing();
+        }
+      }
+
+      requestAnimationFrame(animateHeart);
+    }, 1500);
+  }
+
+  function finishHeartDrawing() {
+    const rect = heartCanvas.getBoundingClientRect();
+    const centerX = rect.left + (rect.width / 2);
+    const centerY = rect.top + (rect.height / 2) - 30;
+
+    drawingFairy.style.transition = 'all 1.5s ease-in-out';
+    drawingFairy.style.left = centerX + 'px';
+    drawingFairy.style.top = centerY + 'px';
+
+    setTimeout(() => {
+      finalTextEl.classList.add('active');
+      typeFinalMessage();
+    }, 1500);
+  }
+
+  const finalMessageText = "you're doing great babee I'm so proud of you";
+  let textIndex = 0;
+
+  function typeFinalMessage() {
+    if (textIndex < finalMessageText.length) {
+      finalTextEl.textContent += finalMessageText.charAt(textIndex);
+      textIndex++;
+      
+      const rect = heartCanvas.getBoundingClientRect();
+      const centerX = rect.left + (rect.width / 2);
+      const centerY = rect.top + (rect.height / 2) - 30; 
+      
+      drawingFairy.style.transition = 'all 0.2s ease-out';
+      drawingFairy.style.left = (centerX + (Math.random() * 100 - 50)) + 'px';
+      drawingFairy.style.top = (centerY - 50 + (Math.random() * 40 - 20)) + 'px';
+      
+      if (Math.random() > 0.5) createHeartSparkle(centerX + (Math.random() * 80 - 40), centerY + (Math.random() * 40 - 20));
+
+      setTimeout(typeFinalMessage, 80);
+    } else {
+      finalTextEl.classList.add('done');
+      drawingFairy.style.transition = 'all 3s ease-in';
+      drawingFairy.style.top = '-100px';
+      drawingFairy.style.opacity = '0';
+    }
+  }
+
+  function createHeartSparkle(x, y) {
+    const spark = document.createElement('div');
+    spark.className = 'sparkle';
+    const size = Math.random() * 6 + 2;
+    spark.style.width = size + 'px';
+    spark.style.height = size + 'px';
+    spark.style.left = x + 'px';
+    spark.style.top = y + 'px';
+    stage3.appendChild(spark);
+    setTimeout(() => spark.remove(), 1500);
+  }
+
+  const spawner = setInterval(() => {
+    if (destroyedCount < maxDestroyed) spawnTarget();
+    else clearInterval(spawner);
+  }, 800);
+</script>
+</body>
+</html>
